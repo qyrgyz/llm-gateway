@@ -32,7 +32,7 @@ router = APIRouter(
 
 
 class VirtualKeyPayload(BaseModel):
-    key: str = Field(min_length=1)
+    key: str | None = None
     team: str = Field(min_length=1)
     rpm_limit: int = Field(ge=1)
 
@@ -63,11 +63,15 @@ async def admin_list_keys() -> list[dict[str, Any]]:
 
 @router.post("/keys", status_code=201)
 async def admin_upsert_key(payload: VirtualKeyPayload) -> dict[str, Any]:
-    return await upsert_virtual_key(
-        key=payload.key,
+    raw_key = (payload.key or "").strip()
+    generated = not raw_key
+    key = raw_key or f"sk-gw-{secrets.token_hex(12)}"
+    record = await upsert_virtual_key(
+        key=key,
         team=payload.team,
         rpm_limit=payload.rpm_limit,
     )
+    return {**record, "generated": generated}
 
 
 @router.delete("/keys/{virtual_key}")
