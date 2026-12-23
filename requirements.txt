@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+httpx
+redis
+prometheus-client
+pydantic
+python-dotenv
