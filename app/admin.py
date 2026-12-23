@@ -44,20 +44,12 @@ class ProviderUpdatePayload(BaseModel):
     cost_per_1k_tokens: float | None = Field(default=None, ge=0)
 
 
-def _mask_api_key(api_key: str) -> str:
-    if not api_key:
-        return ""
-    if len(api_key) <= 4:
-        return "••••"
-    return f"••••{api_key[-4:]}"
-
-
 def _serialize_provider(provider: dict[str, Any]) -> dict[str, Any]:
     raw_key = provider.get("api_key", "")
     return {
         "name": provider["name"],
         "model": provider["model"],
-        "api_key": _mask_api_key(raw_key),
+        "api_key": "",
         "has_api_key": bool(raw_key),
         "enabled": bool(provider.get("enabled", True)),
         "cost_per_1k_tokens": float(provider.get("cost_per_1k_tokens", 0.0005)),

@@ -413,7 +413,7 @@
           keyBadge.className = p.has_api_key
             ? "text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
             : "text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30";
-          keyBadge.textContent = p.has_api_key ? `Key: ${p.api_key}` : "No key set";
+          keyBadge.textContent = p.has_api_key ? "Key configured (hidden)" : "No key set";
           titleWrap.append(orderBadge, nameEl, keyBadge);
 
           const toggleLabel = document.createElement("label");
@@ -448,10 +448,13 @@
           keyWrap.className = "sm:col-span-2";
           const keyLbl = document.createElement("label");
           keyLbl.className = "block text-xs text-slate-400 mb-1";
-          keyLbl.textContent = "API Key (leave blank to keep current)";
+          keyLbl.textContent = p.has_api_key
+            ? "Replace API Key (hidden after save; leave blank to keep current)"
+            : "API Key (hidden after save)";
           const keyInput = document.createElement("input");
           keyInput.type = "password";
-          keyInput.placeholder = p.has_api_key ? `Current: ${p.api_key}` : "Enter API key";
+          keyInput.autocomplete = "new-password";
+          keyInput.placeholder = p.has_api_key ? "Saved — enter new key to replace" : "Enter API key";
           keyInput.className = "w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500";
           keyWrap.append(keyLbl, keyInput);
 
@@ -464,8 +467,9 @@
               enabled: toggle.checked,
               model: modelInput.value.trim(),
             };
-            if (keyInput.value.trim()) {
-              payload.api_key = keyInput.value.trim();
+            const enteredKey = keyInput.value.trim();
+            if (enteredKey) {
+              payload.api_key = enteredKey;
             }
             try {
               await apiFetch(`/api/admin/providers/${encodeURIComponent(p.name)}`, {
@@ -473,7 +477,8 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
               });
-              showToast(`Updated ${p.name}`);
+              keyInput.value = "";
+              showToast(enteredKey ? `Saved ${p.name} (API key hidden)` : `Updated ${p.name}`);
               await loadProviders();
             } catch (err) {
               showToast(err.message, true);
