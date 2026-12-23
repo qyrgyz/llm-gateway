@@ -1,15 +1,36 @@
+from contextlib import asynccontextmanager
+import logging
+from pathlib import Path
 import time
 import uuid
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel
 
-from app.config import VIRTUAL_KEYS
+from app.admin import router as admin_router
 from app.rate_limiter import check_rate_limit
 from app.router import route_request
+from app.store import get_virtual_key, seed_defaults
 
-app = FastAPI(title="llm-gateway")
+logger = logging.getLogger(__name__)
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        await seed_defaults()
+    except Exception as exc:
+        logger.warning("Could not seed defaults into Redis on startup: %s", exc)
+    yield
+
+
+app = FastAPI(title="llm-gateway", lifespan=lifespan)
+app.include_router(admin_router)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 class ChatMessage(BaseModel):
@@ -22,15 +43,21 @@ class ChatCompletionRequest(BaseModel):
     messages: list[ChatMessage]
 
 
-def verify_virtual_key(authorization: str | None = Header(default=None)) -> str:
+async def verify_virtual_key(authorization: str | None = Header(default=None)) -> dict:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing or invalid Authorization header")
 
     token = authorization.removeprefix("Bearer ").strip()
-    if token not in VIRTUAL_KEYS:
+    record = await get_virtual_key(token)
+    if record is None:
         raise HTTPException(status_code=401, detail="Invalid virtual API key")
 
-    return token
+    return record
+
+
+@app.get("/")
+async def admin_ui() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/health")
@@ -46,11 +73,14 @@ async def metrics() -> Response:
 @app.post("/v1/chat/completions")
 async def chat_completions(
     request: ChatCompletionRequest,
-    virtual_key: str = Depends(verify_virtual_key),
+    key_record: dict = Depends(verify_virtual_key),
 ) -> dict:
-    await check_rate_limit(virtual_key, VIRTUAL_KEYS[virtual_key])
+    virtual_key = key_record["key"]
+    team = key_record["team"]
+    rpm_limit = int(key_record["rpm_limit"])
+
+    await check_rate_limit(virtual_key, rpm_limit=rpm_limit, team=team)
     messages = [msg.model_dump() for msg in request.messages]
-    team = virtual_key.removeprefix("sk-team-")
 
     try:
         result = await route_request(messages, team=team)

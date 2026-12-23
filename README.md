@@ -48,6 +48,7 @@ chmod +x test_gateway.sh
 ```
 
 Endpoints:
+- Admin Dashboard: `http://localhost:8000` (optional `ADMIN_PASSWORD` can be set in `.env` to protect `/api/admin/*`)
 - Gateway API: `http://localhost:8000` (`/health`, `/metrics`, `/v1/chat/completions`)
 - Prometheus: `http://localhost:9090`
 - Grafana: `http://localhost:3000` (default password: `admin`)

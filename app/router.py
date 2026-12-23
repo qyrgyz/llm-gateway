@@ -5,8 +5,8 @@ from typing import Any
 import httpx
 from prometheus_client import Counter, Histogram
 
-from app.config import PROVIDER_CHAIN
 from app.providers import call_provider
+from app.store import list_providers
 
 logger = logging.getLogger(__name__)
 
@@ -99,13 +99,65 @@ def _format_error(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
+async def get_circuits_status() -> list[dict[str, Any]]:
+    now = time.monotonic()
+    providers = await list_providers()
+    names: list[str] = [p["name"] for p in providers]
+    for tracked in _circuits:
+        if tracked not in names:
+            names.append(tracked)
+
+    statuses: list[dict[str, Any]] = []
+    for name in names:
+        circuit = _get_circuit(name)
+        state = circuit["state"]
+        open_until = circuit["open_until"]
+        cooldown_remaining = 0.0
+        if state == "OPEN" and open_until is not None:
+            remaining = open_until - now
+            if remaining <= 0:
+                state = "HALF_OPEN"
+                cooldown_remaining = 0.0
+            else:
+                cooldown_remaining = round(remaining, 1)
+        statuses.append(
+            {
+                "name": name,
+                "state": state,
+                "consecutive_failures": circuit["failures"],
+                "cooldown_remaining": cooldown_remaining,
+            }
+        )
+    return statuses
+
+
+def reset_circuit(provider: str) -> dict[str, Any]:
+    circuit = _get_circuit(provider)
+    circuit["state"] = "CLOSED"
+    circuit["failures"] = 0
+    circuit["open_until"] = None
+    logger.info("Circuit for %s manually reset to CLOSED", provider)
+    return {
+        "name": provider,
+        "state": "CLOSED",
+        "consecutive_failures": 0,
+        "cooldown_remaining": 0.0,
+    }
+
+
 async def route_request(messages: list[dict[str, Any]], team: str = "unknown") -> dict[str, Any]:
     fallback_from: str | None = None
     last_error: str | None = None
 
-    for entry in PROVIDER_CHAIN:
+    provider_chain = await list_providers()
+    for entry in provider_chain:
         provider = entry["name"]
+        if not entry.get("enabled", True):
+            logger.info("Skipping provider %s: disabled", provider)
+            continue
+
         model = entry["model"]
+        api_key = entry.get("api_key") or None
         cost_per_1k = entry.get("cost_per_1k_tokens", DEFAULT_COST_PER_1K_TOKENS)
 
         if not _can_call(provider):
@@ -118,7 +170,7 @@ async def route_request(messages: list[dict[str, Any]], team: str = "unknown") -
 
         start = time.perf_counter()
         try:
-            result = await call_provider(provider, model, messages)
+            result = await call_provider(provider, model, messages, api_key=api_key)
             latency_seconds = time.perf_counter() - start
             latency_ms = round(latency_seconds * 1000, 2)
             _record_success(provider)

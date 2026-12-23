@@ -64,10 +64,14 @@ async def _call_openai_compatible(
     }
 
 
-async def call_openai(messages: list[dict[str, Any]], model: str = "gpt-4o-mini") -> dict[str, Any]:
+async def call_openai(
+    messages: list[dict[str, Any]],
+    model: str = "gpt-4o-mini",
+    api_key: str | None = None,
+) -> dict[str, Any]:
     return await _call_openai_compatible(
         url=OPENAI_API_URL,
-        api_key=OPENAI_API_KEY,
+        api_key=OPENAI_API_KEY if api_key is None else api_key,
         key_env_name="OPENAI_API_KEY",
         provider="openai",
         messages=messages,
@@ -76,11 +80,13 @@ async def call_openai(messages: list[dict[str, Any]], model: str = "gpt-4o-mini"
 
 
 async def call_nvidia(
-    messages: list[dict[str, Any]], model: str = "meta/llama-3.1-8b-instruct"
+    messages: list[dict[str, Any]],
+    model: str = "meta/llama-3.1-8b-instruct",
+    api_key: str | None = None,
 ) -> dict[str, Any]:
     return await _call_openai_compatible(
         url=NVIDIA_API_URL,
-        api_key=NVIDIA_API_KEY,
+        api_key=NVIDIA_API_KEY if api_key is None else api_key,
         key_env_name="NVIDIA_API_KEY",
         provider="nvidia",
         messages=messages,
@@ -88,13 +94,18 @@ async def call_nvidia(
     )
 
 
-async def call_gemini(messages: list[dict[str, Any]], model: str = "gemini-2.0-flash") -> dict[str, Any]:
-    if not GEMINI_API_KEY:
+async def call_gemini(
+    messages: list[dict[str, Any]],
+    model: str = "gemini-2.0-flash",
+    api_key: str | None = None,
+) -> dict[str, Any]:
+    resolved_key = GEMINI_API_KEY if api_key is None else api_key
+    if not resolved_key:
         raise ValueError("GEMINI_API_KEY is not configured")
 
     url = f"{GEMINI_API_BASE_URL}/{model}:generateContent"
     headers = {
-        "x-goog-api-key": GEMINI_API_KEY,
+        "x-goog-api-key": resolved_key,
         "Content-Type": "application/json",
     }
     payload = _to_gemini_payload(messages)
@@ -116,11 +127,16 @@ async def call_gemini(messages: list[dict[str, Any]], model: str = "gemini-2.0-f
     }
 
 
-async def call_provider(provider: str, model: str, messages: list[dict[str, Any]]) -> dict[str, Any]:
+async def call_provider(
+    provider: str,
+    model: str,
+    messages: list[dict[str, Any]],
+    api_key: str | None = None,
+) -> dict[str, Any]:
     if provider == "openai":
-        return await call_openai(messages, model=model)
+        return await call_openai(messages, model=model, api_key=api_key)
     if provider == "gemini":
-        return await call_gemini(messages, model=model)
+        return await call_gemini(messages, model=model, api_key=api_key)
     if provider == "nvidia":
-        return await call_nvidia(messages, model=model)
+        return await call_nvidia(messages, model=model, api_key=api_key)
     raise ValueError(f"Unsupported provider: {provider}")

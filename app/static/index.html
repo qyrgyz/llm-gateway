@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>llm-gateway Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+  <!-- Top Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="h-2.5 w-2.5 rounded-full bg-emerald-400" id="healthDot" title="Gateway status"></span>
+        <h1 class="text-base font-semibold tracking-tight text-white">llm-gateway</h1>
+        <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">Admin</span>
+      </div>
+      <div class="flex items-center gap-2 sm:gap-3 text-sm">
+        <a href="http://localhost:3000" target="_blank" rel="noopener noreferrer"
+           class="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+          Grafana ↗
+        </a>
+        <a href="http://localhost:9090" target="_blank" rel="noopener noreferrer"
+           class="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+          Prometheus ↗
+        </a>
+        <button id="authBtn" type="button"
+                class="hidden px-3 py-1.5 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 transition">
+          Admin Key
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-40 px-4 py-2.5 rounded-lg text-sm font-medium shadow-lg border"></div>
+
+    <!-- Admin Password Modal -->
+    <div id="authModal" class="hidden fixed inset-0 z-30 bg-black/70 flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-xl p-6 w-full max-w-sm shadow-2xl">
+        <h2 class="text-lg font-semibold text-white mb-1">Admin Password Required</h2>
+        <p class="text-sm text-slate-400 mb-4">Enter the gateway <code class="text-slate-200">ADMIN_PASSWORD</code> to access admin endpoints.</p>
+        <form id="authForm" class="space-y-3">
+          <input id="adminPasswordInput" type="password" placeholder="Admin password"
+                 class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <div class="flex justify-end gap-2">
+            <button type="submit"
+                    class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">
+              Unlock
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <nav class="flex flex-wrap gap-2 border-b border-slate-800 pb-3 mb-6" role="tablist">
+      <button data-tab="keys" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-indigo-600 text-white">
+        Virtual Keys
+      </button>
+      <button data-tab="providers" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800">
+        Providers
+      </button>
+      <button data-tab="circuits" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800">
+        Circuit Breakers
+      </button>
+      <button data-tab="playground" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800">
+        Playground
+      </button>
+    </nav>
+
+    <!-- Tab 1: Virtual Keys -->
+    <section id="tab-keys" class="tab-panel space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 class="text-base font-semibold text-white mb-4">Add / Update Virtual Key</h2>
+        <form id="addKeyForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1" for="newKeyInput">Virtual Key</label>
+            <input id="newKeyInput" type="text" required placeholder="sk-team-gamma"
+                   class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1" for="newTeamInput">Team</label>
+            <input id="newTeamInput" type="text" required placeholder="gamma"
+                   class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1" for="newRpmInput">RPM Limit</label>
+            <input id="newRpmInput" type="number" min="1" required value="10"
+                   class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button type="submit"
+                  class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">
+            Add Key
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+          <h2 class="text-base font-semibold text-white">Active Virtual Keys</h2>
+          <button id="refreshKeysBtn" type="button" class="text-xs text-slate-400 hover:text-slate-200 transition">Refresh</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
+              <tr>
+                <th class="px-5 py-3">Key</th>
+                <th class="px-5 py-3">Team</th>
+                <th class="px-5 py-3">RPM Limit</th>
+                <th class="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="keysTableBody" class="divide-y divide-slate-800">
+              <tr><td colspan="4" class="px-5 py-6 text-center text-slate-500">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Providers -->
+    <section id="tab-providers" class="tab-panel hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-white">Provider Fallback Chain</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Changes are stored in Redis and apply immediately without restart.</p>
+        </div>
+        <button id="refreshProvidersBtn" type="button" class="text-xs text-slate-400 hover:text-slate-200 transition">Refresh</button>
+      </div>
+      <div id="providersList" class="grid grid-cols-1 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center text-slate-500 text-sm">Loading...</div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Circuit Breakers -->
+    <section id="tab-circuits" class="tab-panel hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-white">Circuit Breakers</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Live status polling every 3 seconds.</p>
+        </div>
+        <span class="text-xs text-slate-500" id="circuitPollLabel">Auto-refresh: 3s</span>
+      </div>
+      <div id="circuitsList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center text-slate-500 text-sm">Loading...</div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Playground -->
+    <section id="tab-playground" class="tab-panel hidden space-y-5">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <h2 class="text-base font-semibold text-white">Chat Completions Playground</h2>
+        <form id="playgroundForm" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1" for="playgroundKeySelect">Virtual Key</label>
+              <select id="playgroundKeySelect"
+                      class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1" for="playgroundPrompt">Prompt</label>
+            <textarea id="playgroundPrompt" rows="4" required placeholder="Ask something to test routing, fallback, and latency..."
+                      class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+          <div class="flex items-center gap-3">
+            <button id="playgroundSendBtn" type="submit"
+                    class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium transition">
+              Send
+            </button>
+            <span id="playgroundStatus" class="text-xs text-slate-400"></span>
+          </div>
+        </form>
+      </div>
+
+      <div id="playgroundResult" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <div class="flex flex-wrap gap-2 text-xs">
+          <span class="px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-200">
+            provider_used: <strong id="resProvider" class="text-emerald-400"></strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-200">
+            fallback_from: <strong id="resFallback" class="text-amber-300"></strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-200">
+            latency_ms: <strong id="resLatency" class="text-sky-300"></strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-200">
+            estimated_cost_usd: <strong id="resCost" class="text-indigo-300"></strong>
+          </span>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-4">
+          <pre id="resText" class="text-sm text-slate-100 whitespace-pre-wrap break-words font-sans"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ADMIN_PW_STORAGE = "llm_gateway_admin_password";
+    let cachedKeys = [];
+    let circuitTimer = null;
+
+    function getAdminHeaders(extra = {}) {
+      const headers = { ...extra };
+      const pw = sessionStorage.getItem(ADMIN_PW_STORAGE);
+      if (pw) headers["X-Admin-Password"] = pw;
+      return headers;
+    }
+
+    function showToast(message, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.className = `fixed bottom-5 right-5 z-40 px-4 py-2.5 rounded-lg text-sm font-medium shadow-lg border ${
+        isError
+          ? "bg-rose-950 border-rose-700 text-rose-100"
+          : "bg-emerald-950 border-emerald-700 text-emerald-100"
+      }`;
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = getAdminHeaders(options.headers || {});
+      const resp = await fetch(url, { ...options, headers });
+      if (resp.status === 401 && url.startsWith("/api/admin")) {
+        document.getElementById("authBtn").classList.remove("hidden");
+        document.getElementById("authModal").classList.remove("hidden");
+        throw new Error("Admin password required");
+      }
+      if (!resp.ok) {
+        let detail = `HTTP ${resp.status}`;
+        try {
+          const err = await resp.json();
+          if (err.detail) detail = err.detail;
+        } catch {}
+        throw new Error(detail);
+      }
+      return resp.json();
+    }
+
+    // Tabs
+    function activateTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? "tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-indigo-600 text-white"
+          : "tab-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800";
+      });
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("hidden", panel.id !== `tab-${tabName}`);
+      });
+
+      if (tabName === "circuits") {
+        loadCircuits();
+      } else if (tabName === "providers") {
+        loadProviders();
+      } else if (tabName === "keys" || tabName === "playground") {
+        loadKeys();
+      }
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+    });
+
+    // Health indicator
+    async function checkHealth() {
+      const dot = document.getElementById("healthDot");
+      try {
+        const resp = await fetch("/health");
+        dot.className = resp.ok
+          ? "h-2.5 w-2.5 rounded-full bg-emerald-400"
+          : "h-2.5 w-2.5 rounded-full bg-rose-500";
+      } catch {
+        dot.className = "h-2.5 w-2.5 rounded-full bg-rose-500";
+      }
+    }
+
+    // Admin password modal
+    document.getElementById("authBtn").addEventListener("click", () => {
+      document.getElementById("authModal").classList.remove("hidden");
+    });
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pw = document.getElementById("adminPasswordInput").value;
+      sessionStorage.setItem(ADMIN_PW_STORAGE, pw);
+      document.getElementById("authModal").classList.add("hidden");
+      await Promise.allSettled([loadKeys(), loadProviders(), loadCircuits()]);
+    });
+
+    // Virtual Keys
+    async function loadKeys() {
+      const tbody = document.getElementById("keysTableBody");
+      const select = document.getElementById("playgroundKeySelect");
+      try {
+        const keys = await apiFetch("/api/admin/keys");
+        cachedKeys = keys;
+        tbody.innerHTML = "";
+        select.innerHTML = "";
+
+        if (keys.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 4;
+          td.className = "px-5 py-6 text-center text-slate-500";
+          td.textContent = "No virtual keys configured.";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        keys.forEach((item) => {
+          const tr = document.createElement("tr");
+          tr.className = "hover:bg-slate-800/40 transition";
+
+          const tdKey = document.createElement("td");
+          tdKey.className = "px-5 py-3 font-mono text-xs text-slate-200";
+          tdKey.textContent = item.key;
+
+          const tdTeam = document.createElement("td");
+          tdTeam.className = "px-5 py-3 text-slate-300";
+          tdTeam.textContent = item.team;
+
+          const tdRpm = document.createElement("td");
+          tdRpm.className = "px-5 py-3 text-slate-300";
+          tdRpm.textContent = `${item.rpm_limit} RPM`;
+
+          const tdActions = document.createElement("td");
+          tdActions.className = "px-5 py-3 text-right";
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "px-3 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-xs font-medium transition";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", () => deleteKey(item.key));
+          tdActions.appendChild(delBtn);
+
+          tr.append(tdKey, tdTeam, tdRpm, tdActions);
+          tbody.appendChild(tr);
+
+          const opt = document.createElement("option");
+          opt.value = item.key;
+          opt.textContent = `${item.team} (${item.key} · ${item.rpm_limit} RPM)`;
+          select.appendChild(opt);
+        });
+      } catch (err) {
+        tbody.innerHTML = "";
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.className = "px-5 py-6 text-center text-rose-400";
+        td.textContent = err.message;
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function deleteKey(key) {
+      try {
+        await apiFetch(`/api/admin/keys/${encodeURIComponent(key)}`, { method: "DELETE" });
+        showToast(`Deleted key ${key}`);
+        await loadKeys();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    document.getElementById("addKeyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const key = document.getElementById("newKeyInput").value.trim();
+      const team = document.getElementById("newTeamInput").value.trim();
+      const rpm_limit = Number(document.getElementById("newRpmInput").value);
+      try {
+        await apiFetch("/api/admin/keys", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key, team, rpm_limit }),
+        });
+        document.getElementById("addKeyForm").reset();
+        document.getElementById("newRpmInput").value = "10";
+        showToast(`Saved key ${key}`);
+        await loadKeys();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+    document.getElementById("refreshKeysBtn").addEventListener("click", loadKeys);
+
+    // Providers
+    async function loadProviders() {
+      const container = document.getElementById("providersList");
+      try {
+        const providers = await apiFetch("/api/admin/providers");
+        container.innerHTML = "";
+
+        providers.forEach((p, idx) => {
+          const card = document.createElement("div");
+          card.className = "bg-slate-900 border border-slate-800 rounded-xl p-5";
+
+          const header = document.createElement("div");
+          header.className = "flex items-center justify-between gap-4 mb-4";
+
+          const titleWrap = document.createElement("div");
+          titleWrap.className = "flex items-center gap-2.5";
+          const orderBadge = document.createElement("span");
+          orderBadge.className = "text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700";
+          orderBadge.textContent = `#${idx + 1}`;
+          const nameEl = document.createElement("h3");
+          nameEl.className = "text-base font-semibold text-white capitalize";
+          nameEl.textContent = p.name;
+          const keyBadge = document.createElement("span");
+          keyBadge.className = p.has_api_key
+            ? "text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+            : "text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30";
+          keyBadge.textContent = p.has_api_key ? `Key: ${p.api_key}` : "No key set";
+          titleWrap.append(orderBadge, nameEl, keyBadge);
+
+          const toggleLabel = document.createElement("label");
+          toggleLabel.className = "inline-flex items-center gap-2 cursor-pointer text-sm text-slate-300";
+          const toggle = document.createElement("input");
+          toggle.type = "checkbox";
+          toggle.checked = p.enabled;
+          toggle.className = "h-4 w-4 accent-indigo-500 rounded";
+          const toggleText = document.createElement("span");
+          toggleText.textContent = p.enabled ? "Enabled" : "Disabled";
+          toggle.addEventListener("change", () => {
+            toggleText.textContent = toggle.checked ? "Enabled" : "Disabled";
+          });
+          toggleLabel.append(toggle, toggleText);
+
+          header.append(titleWrap, toggleLabel);
+
+          const grid = document.createElement("div");
+          grid.className = "grid grid-cols-1 sm:grid-cols-4 gap-3 items-end";
+
+          const modelWrap = document.createElement("div");
+          const modelLbl = document.createElement("label");
+          modelLbl.className = "block text-xs text-slate-400 mb-1";
+          modelLbl.textContent = "Model ID";
+          const modelInput = document.createElement("input");
+          modelInput.type = "text";
+          modelInput.value = p.model;
+          modelInput.className = "w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500";
+          modelWrap.append(modelLbl, modelInput);
+
+          const keyWrap = document.createElement("div");
+          keyWrap.className = "sm:col-span-2";
+          const keyLbl = document.createElement("label");
+          keyLbl.className = "block text-xs text-slate-400 mb-1";
+          keyLbl.textContent = "API Key (leave blank to keep current)";
+          const keyInput = document.createElement("input");
+          keyInput.type = "password";
+          keyInput.placeholder = p.has_api_key ? `Current: ${p.api_key}` : "Enter API key";
+          keyInput.className = "w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500";
+          keyWrap.append(keyLbl, keyInput);
+
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition";
+          saveBtn.textContent = "Save";
+          saveBtn.addEventListener("click", async () => {
+            const payload = {
+              enabled: toggle.checked,
+              model: modelInput.value.trim(),
+            };
+            if (keyInput.value.trim()) {
+              payload.api_key = keyInput.value.trim();
+            }
+            try {
+              await apiFetch(`/api/admin/providers/${encodeURIComponent(p.name)}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+              });
+              showToast(`Updated ${p.name}`);
+              await loadProviders();
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          });
+
+          grid.append(modelWrap, keyWrap, saveBtn);
+          card.append(header, grid);
+          container.appendChild(card);
+        });
+      } catch (err) {
+        container.innerHTML = "";
+        const div = document.createElement("div");
+        div.className = "bg-slate-900 border border-slate-800 rounded-xl p-6 text-center text-rose-400 text-sm";
+        div.textContent = err.message;
+        container.appendChild(div);
+      }
+    }
+    document.getElementById("refreshProvidersBtn").addEventListener("click", loadProviders);
+
+    // Circuit Breakers
+    async function loadCircuits() {
+      const container = document.getElementById("circuitsList");
+      try {
+        const circuits = await apiFetch("/api/admin/circuits");
+        container.innerHTML = "";
+
+        circuits.forEach((c) => {
+          const card = document.createElement("div");
+          card.className = "bg-slate-900 border border-slate-800 rounded-xl p-5 flex items-center justify-between gap-4";
+
+          const left = document.createElement("div");
+          const top = document.createElement("div");
+          top.className = "flex items-center gap-2.5 mb-2";
+          const nameEl = document.createElement("h3");
+          nameEl.className = "text-base font-semibold text-white capitalize";
+          nameEl.textContent = c.name;
+
+          const badge = document.createElement("span");
+          let badgeCls = "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+          if (c.state === "OPEN") badgeCls = "bg-rose-500/15 text-rose-300 border-rose-500/30";
+          if (c.state === "HALF_OPEN") badgeCls = "bg-amber-500/15 text-amber-300 border-amber-500/30";
+          badge.className = `text-xs font-semibold px-2.5 py-0.5 rounded-full border ${badgeCls}`;
+          badge.textContent = c.state;
+
+          top.append(nameEl, badge);
+
+          const meta = document.createElement("p");
+          meta.className = "text-xs text-slate-400";
+          meta.textContent = `Consecutive failures: ${c.consecutive_failures} · Cooldown remaining: ${c.cooldown_remaining}s`;
+
+          left.append(top, meta);
+
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.className = "px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition";
+          resetBtn.textContent = "Reset";
+          resetBtn.addEventListener("click", async () => {
+            try {
+              await apiFetch(`/api/admin/circuits/${encodeURIComponent(c.name)}/reset`, { method: "POST" });
+              showToast(`Circuit for ${c.name} reset to CLOSED`);
+              await loadCircuits();
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          });
+
+          card.append(left, resetBtn);
+          container.appendChild(card);
+        });
+      } catch (err) {
+        container.innerHTML = "";
+        const div = document.createElement("div");
+        div.className = "bg-slate-900 border border-slate-800 rounded-xl p-6 text-center text-rose-400 text-sm";
+        div.textContent = err.message;
+        container.appendChild(div);
+      }
+    }
+
+    // Playground
+    document.getElementById("playgroundForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const key = document.getElementById("playgroundKeySelect").value;
+      const prompt = document.getElementById("playgroundPrompt").value.trim();
+      const sendBtn = document.getElementById("playgroundSendBtn");
+      const statusEl = document.getElementById("playgroundStatus");
+      const resultBox = document.getElementById("playgroundResult");
+
+      if (!key) {
+        showToast("No virtual key available", true);
+        return;
+      }
+
+      sendBtn.disabled = true;
+      statusEl.textContent = "Sending...";
+      try {
+        const resp = await fetch("/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${key}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || `HTTP ${resp.status}`);
+        }
+        document.getElementById("resProvider").textContent = data.provider_used ?? "-";
+        document.getElementById("resFallback").textContent = data.fallback_from ?? "none";
+        document.getElementById("resLatency").textContent = data.latency_ms ?? "-";
+        document.getElementById("resCost").textContent = data.estimated_cost_usd ?? "-";
+        document.getElementById("resText").textContent = data.choices?.[0]?.message?.content ?? "";
+        resultBox.classList.remove("hidden");
+        statusEl.textContent = `HTTP ${resp.status}`;
+        loadCircuits();
+      } catch (err) {
+        statusEl.textContent = "";
+        showToast(err.message, true);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    // Init
+    checkHealth();
+    loadKeys();
+    circuitTimer = setInterval(() => {
+      if (!document.getElementById("tab-circuits").classList.contains("hidden")) {
+        loadCircuits();
+      }
+    }, 3000);
+  </script>
+</body>
+</html>
